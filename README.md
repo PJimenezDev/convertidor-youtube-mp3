@@ -1,117 +1,131 @@
-# 🎵 YouTube to MP3 Converter
+# 🎵 AI YouTube to MP3 Converter
 
-Una aplicación de escritorio ligera y portable creada en **Python** que permite descargar audios de YouTube en la mejor calidad y convertirlos a formato **MP3**.
-
-Su principal ventaja es la **portabilidad**: el proyecto está diseñado para compilarse en un único archivo ejecutable (`.exe`) que incluye todas las dependencias necesarias (incluyendo los binarios de **FFmpeg**). Esto significa que el usuario final no necesita instalar Python, dependencias ni configurar variables de entorno para utilizar la aplicación.
+Una aplicación de escritorio moderna, portable e inteligente desarrollada en **Python**. Permite descargar y convertir videos de YouTube a formato **MP3**, limpiar e inyectar metadatos **ID3** utilizando **GPT-3.5**, y transcribir/resumir el contenido del audio mediante **Whisper** y la API de **OpenAI**.
 
 ---
 
-## ✨ Características
+## ✨ Características Principales
 
-- 🎨 **Interfaz gráfica moderna:** Construida con **CustomTkinter** para un diseño limpio y soporte de modo oscuro/claro.
-- 📦 **100% Portable:** FFmpeg y FFprobe se empaquetan dentro del ejecutable.
-- ⚡ **Descarga asíncrona:** La interfaz permanece responsiva durante la descarga.
-- 📈 **Feedback en tiempo real:** Barra de progreso dinámica que obtiene la información directamente desde `yt-dlp`.
-- 📋 **Portapapeles integrado:** Soporte para copiar, cortar y pegar mediante menú contextual.
-
----
-
-## 🛠️ Tecnologías Utilizadas
-
-- **Python 3.x**
-- **CustomTkinter**
-- **yt-dlp**
-- **FFmpeg**
-- **PyInstaller**
+- 🚀 **Portable y Autónoma:** Empaquetada en un único archivo ejecutable (`.exe`) con **FFmpeg** integrado. No requiere instalación de códecs ni software externo.
+- 🏷️ **Limpieza Inteligente de Metadatos (IA):** Analiza títulos desordenados de YouTube (por ejemplo: `Artista - Canción (HD Official Video)`), renombra automáticamente el archivo e inserta las etiquetas ID3 (`Artista` y `Título`) utilizando **GPT-3.5**.
+- 📜 **Transcripción y Resumen (IA):** Convierte el audio a texto mediante **Whisper** y genera un archivo `.txt` con un resumen estructurado en viñetas, ideal para podcasts, conferencias y clases.
+- 🔒 **Almacenamiento Seguro de la API Key:** La clave de OpenAI se guarda localmente de forma cifrada utilizando el Administrador de Credenciales de Windows mediante `keyring`.
+- 🎨 **Interfaz Moderna:** Desarrollada con **CustomTkinter**, compatible con modo claro y oscuro del sistema operativo.
 
 ---
 
-## 🚀 Uso (Usuario Final)
+## 📁 Estructura del Proyecto
 
-1. Descarga el archivo **`convertidor.exe`** desde la sección de **Releases**.
-2. Ejecuta el archivo haciendo doble clic.
-3. Pega el enlace del video de YouTube.
-4. Selecciona la carpeta de destino.
-5. Haz clic en **Convertir a MP3**.
+```text
+TU_REPOSITORIO/
+│
+├── .github/
+│   └── workflows/
+│       └── release.yml          # CI/CD para generar Releases automáticamente
+│
+├── src/
+│   └── convertidor.py           # Código fuente principal
+│
+├── assets/
+│   └── icono.ico                # Ícono de la aplicación
+│
+├── bin/
+│   ├── ffmpeg.exe               # FFmpeg (desarrollo local)
+│   └── ffprobe.exe              # FFprobe (desarrollo local)
+│
+├── .gitignore
+└── README.md
+```
 
 ---
 
-## 💻 Desarrollo y Compilación
+# 🚀 Uso (Usuario Final)
 
-### 1. Clonar el repositorio
+1. Descarga la última versión de **`convertidor.exe`** desde la sección **Releases**.
+2. Ejecuta la aplicación.
+3. Introduce tu **OpenAI API Key** (solo la primera vez; posteriormente quedará almacenada de forma segura).
+4. Pega el enlace del video de YouTube.
+5. Selecciona la carpeta de destino.
+6. Activa las funciones de Inteligencia Artificial que desees utilizar.
+7. Haz clic en **Iniciar Proceso Mágico**.
+
+---
+
+# 💻 Desarrollo y Compilación
+
+## 1. Clonar el repositorio
 
 ```bash
 git clone https://github.com/TU_USUARIO/TU_REPOSITORIO.git
 cd TU_REPOSITORIO
 ```
 
-### 2. Crear y activar el entorno virtual
+---
 
-#### Windows
+## 2. Crear y activar el entorno virtual
+
+### Windows
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
 ```
 
-#### Linux / macOS
+### Linux / macOS
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Instalar las dependencias
+---
+
+## 3. Instalar dependencias
 
 ```bash
-pip install yt-dlp customtkinter pyinstaller
+pip install yt-dlp customtkinter pyinstaller openai mutagen keyring
 ```
 
-### 4. Añadir FFmpeg
+---
 
-Descarga los binarios de **FFmpeg** para Windows desde:
+## 4. Configuración local de FFmpeg
+
+Descarga los ejecutables de **FFmpeg** desde:
 
 https://ffmpeg.org/download.html
 
-Extrae los siguientes archivos en la raíz del proyecto:
-
-```
-ffmpeg.exe
-ffprobe.exe
-```
-
-Además, coloca tu icono:
-
-```
-icono.ico
-```
-
-La estructura debería verse así:
+Crea la siguiente estructura:
 
 ```text
-Proyecto/
-│
-├── convertidor.py
-├── icono.ico
+bin/
 ├── ffmpeg.exe
-├── ffprobe.exe
-└── ...
+└── ffprobe.exe
 ```
 
-### 5. Compilar el ejecutable
+---
+
+## 5. Ejecutar el proyecto
+
+```bash
+python src/convertidor.py
+```
+
+---
+
+## 6. Compilar el ejecutable
 
 ```bash
 pyinstaller --noconsole --onefile ^
---icon="icono.ico" ^
---add-data "icono.ico;." ^
---add-binary "ffmpeg.exe;." ^
---add-binary "ffprobe.exe;." ^
-convertidor.py
+--icon="assets/icono.ico" ^
+--add-data "assets/icono.ico;." ^
+--add-binary "bin/ffmpeg.exe;." ^
+--add-binary "bin/ffprobe.exe;." ^
+src/convertidor.py
 ```
 
-> **Nota:** En Windows puedes escribir todo el comando en una sola línea o utilizar `^` para dividirlo en varias líneas dentro de la consola.
+> **Nota:** Puedes ejecutar el comando en una sola línea o utilizar `^` para dividirlo en varias líneas dentro de la consola de Windows.
 
-El ejecutable final se generará en:
+El ejecutable generado aparecerá en:
 
 ```text
 dist/
@@ -120,33 +134,59 @@ dist/
 
 ---
 
-## 📂 Estructura del Proyecto
+# 📦 Automatización de Releases (CI/CD)
 
-```text
-Proyecto/
-│
-├── convertidor.py
-├── icono.ico
-├── ffmpeg.exe
-├── ffprobe.exe
-├── README.md
-├── dist/
-├── build/
-└── .venv/
+Este proyecto utiliza **GitHub Actions** para automatizar la compilación y publicación de nuevas versiones.
+
+Cada vez que se crea una nueva etiqueta (*tag*) de versión y se envía al repositorio, GitHub:
+
+- ✅ Compila automáticamente el ejecutable.
+- ✅ Crea una nueva **Release**.
+- ✅ Adjunta el archivo `.exe` listo para descargar.
+
+## Publicar una nueva versión
+
+```bash
+git add .
+git commit -m "feat: actualización de funciones"
+git push origin main
+
+# Crear una nueva versión
+git tag -a v1.2.0 -m "Versión 1.2.0"
+
+# Subir la etiqueta
+git push origin v1.2.0
 ```
 
 ---
 
-## ⚠️ Aviso Legal
+# 🛠️ Tecnologías Utilizadas
 
-Este proyecto fue desarrollado con fines **educativos y personales**.
-
-El usuario es el único responsable del uso que haga de esta aplicación. Asegúrate de respetar los términos de servicio de YouTube y las leyes de derechos de autor vigentes en tu país antes de descargar cualquier contenido.
-
-Los desarrolladores de este proyecto no se responsabilizan por el uso indebido del software.
+- **Python 3.11+**
+- **CustomTkinter**
+- **yt-dlp**
+- **FFmpeg**
+- **PyInstaller**
+- **OpenAI GPT-3.5**
+- **Whisper**
+- **Mutagen**
+- **Keyring**
+- **GitHub Actions**
 
 ---
 
-## 📄 Licencia
+# ⚠️ Descargo de Responsabilidad
 
-Este proyecto se distribuye bajo la licencia **MIT**. Puedes modificarlo y distribuirlo libremente respetando los términos de dicha licencia.
+Este proyecto fue desarrollado únicamente con fines **educativos**.
+
+La descarga de contenido protegido por derechos de autor puede infringir los **Términos de Servicio de YouTube** y la legislación vigente en tu país.
+
+Asimismo, el uso de las funciones de Inteligencia Artificial consume créditos asociados a tu **OpenAI API Key**, los cuales son responsabilidad exclusiva del usuario.
+
+Los desarrolladores de este proyecto no se hacen responsables del uso indebido del software.
+
+---
+
+# 📄 Licencia
+
+Este proyecto se distribuye bajo la licencia **MIT**, permitiendo su uso, modificación y distribución de acuerdo con los términos establecidos en dicha licencia.
