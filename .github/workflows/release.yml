@@ -1,0 +1,50 @@
+name: Publicar Release Automática
+
+# El gatillo: Se ejecuta solo cuando subes un tag que empiece con "v"
+on:
+  push:
+    tags:
+      - 'v*'
+
+# Permiso estricto necesario para que el bot de GitHub pueda crear Releases
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+    - name: Clonar el repositorio
+      uses: actions/checkout@v4
+
+    - name: Configurar Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Instalar librerías
+      run: |
+        python -m pip install --upgrade pip
+        pip install yt-dlp customtkinter pyinstaller
+
+    - name: Descargar y extraer FFmpeg
+      run: |
+        Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "ffmpeg.zip"
+        Expand-Archive -Path "ffmpeg.zip" -DestinationPath "ffmpeg_extracted"
+        Copy-Item "ffmpeg_extracted\*\bin\ffmpeg.exe" -Destination "."
+        Copy-Item "ffmpeg_extracted\*\bin\ffprobe.exe" -Destination "."
+      shell: powershell
+
+    - name: Compilar con PyInstaller
+      run: |
+        pyinstaller --noconsole --onefile --icon="icono.ico" --add-data "icono.ico;." --add-binary "ffmpeg.exe;." --add-binary "ffprobe.exe;." convertidor.py
+
+    # ¡El paso mágico! Toma el .exe y lo sube como una Release oficial
+    - name: Publicar Release en GitHub
+      uses: softprops/action-gh-release@v2
+      with:
+        files: dist/convertidor.exe
+        generate_release_notes: true # Genera un resumen automático de los commits
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
