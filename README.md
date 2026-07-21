@@ -21,7 +21,8 @@ TU_REPOSITORIO/
 │
 ├── .github/
 │   └── workflows/
-│       └── release.yml          # CI/CD para generar Releases automáticamente
+│       ├── compilar.yml          # CI/CD para pruebas de compilación en main
+│       └── release.yml           # CI/CD para generar Releases con tags v*
 │
 ├── src/
 │   └── convertidor.py           # Código fuente principal
@@ -56,8 +57,8 @@ TU_REPOSITORIO/
 ## 1. Clonar el repositorio
 
 ```bash
-git clone https://github.com/TU_USUARIO/TU_REPOSITORIO.git
-cd TU_REPOSITORIO
+git clone https://github.com/PJimenezDev/convertidor-youtube-mp3.git
+cd convertidor-youtube-mp3
 ```
 
 ---
@@ -83,7 +84,7 @@ source .venv/bin/activate
 ## 3. Instalar dependencias
 
 ```bash
-pip install yt-dlp customtkinter pyinstaller openai mutagen keyring
+pip install -r requirements.txt
 ```
 
 ---
@@ -117,9 +118,10 @@ python src/convertidor.py
 ```bash
 pyinstaller --noconsole --onefile ^
 --icon="assets/icono.ico" ^
---add-data "assets/icono.ico;." ^
---add-binary "bin/ffmpeg.exe;." ^
---add-binary "bin/ffprobe.exe;." ^
+--add-data "assets/icono.ico;assets" ^
+--add-binary "bin/ffmpeg.exe;bin" ^
+--add-binary "bin/ffprobe.exe;bin" ^
+--collect-all customtkinter ^
 src/convertidor.py
 ```
 

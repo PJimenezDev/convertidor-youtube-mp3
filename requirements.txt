@@ -1,0 +1,6 @@
+customtkinter
+yt-dlp
+openai
+mutagen
+keyring
+pyinstaller

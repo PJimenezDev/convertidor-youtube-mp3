@@ -1,35 +1,28 @@
 name: Compilar Convertidor a EXE
 
-# Esto le dice a GitHub cuándo ejecutar este proceso.
-# En este caso, cada vez que hagas un push a la rama 'main'
 on:
   push:
     branches: [ "main" ]
-  workflow_dispatch: # Permite ejecutarlo manualmente desde la web de GitHub
+  workflow_dispatch:
 
 jobs:
   build:
-    # Le decimos a GitHub que nos preste una máquina virtual con Windows
     runs-on: windows-latest
 
     steps:
-    # 1. Copia tu código desde el repositorio a la máquina virtual
     - name: Clonar el repositorio
       uses: actions/checkout@v4
 
-    # 2. Instala Python
     - name: Configurar Python
       uses: actions/setup-python@v5
       with:
-        python-version: '3.11' # Usamos una versión estable
+        python-version: '3.11'
 
-    # 3. Instala las dependencias de tu proyecto
     - name: Instalar librerías
       run: |
         python -m pip install --upgrade pip
-        pip install yt-dlp customtkinter pyinstaller
+        pip install yt-dlp customtkinter pyinstaller openai mutagen keyring
 
-    # 4. Descarga FFmpeg (ya que no lo subimos al repo)
     - name: Descargar y extraer FFmpeg
       run: |
         Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "ffmpeg.zip"
@@ -38,12 +31,16 @@ jobs:
         Copy-Item "ffmpeg_extracted\*\bin\ffprobe.exe" -Destination "."
       shell: powershell
 
-    # 5. Ejecuta PyInstaller exactamente igual que en tu PC
     - name: Compilar con PyInstaller
       run: |
-        pyinstaller --noconsole --onefile --icon="icono.ico" --add-data "icono.ico;." --add-binary "ffmpeg.exe;." --add-binary "ffprobe.exe;." convertidor.py
+        pyinstaller --noconsole --onefile `
+          --icon="assets/icono.ico" `
+          --add-data "assets/icono.ico;assets" `
+          --add-binary "ffmpeg.exe;bin" `
+          --add-binary "ffprobe.exe;bin" `
+          --collect-all customtkinter `
+          src/convertidor.py
       
-    # 6. Guarda el .exe generado y lo sube como un "Artifact" para que puedas descargarlo
     - name: Subir el Ejecutable
       uses: actions/upload-artifact@v4
       with:

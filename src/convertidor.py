@@ -7,6 +7,7 @@ import re
 import os
 import sys
 import json
+import subprocess
 from openai import OpenAI
 import keyring
 import mutagen
@@ -23,15 +24,19 @@ class YouTubeAIConverterApp:
         self.root.title("Convertidor MP3 con Inteligencia Artificial")
         self.root.geometry("550x550")
         self.root.resizable(False, False)
-
-        # Detectar ruta temporal para FFmpeg y el ícono
+        
+        # --- DETECCIÓN DE RUTAS (LOCAL Y EJECUTABLE) ---
         if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
-            self.base_path = sys._MEIPASS
+            base_dir = sys._MEIPASS
+            self.bin_path = os.path.join(base_dir, "bin") if os.path.exists(os.path.join(base_dir, "bin")) else base_dir
+            self.assets_path = os.path.join(base_dir, "assets") if os.path.exists(os.path.join(base_dir, "assets")) else base_dir
         else:
-            self.base_path = os.path.dirname(os.path.abspath(__file__))
+            root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            self.bin_path = os.path.join(root_dir, "bin")
+            self.assets_path = os.path.join(root_dir, "assets")
             
         try:
-            self.root.iconbitmap(os.path.join(self.base_path, "icono.ico"))
+            self.root.iconbitmap(os.path.join(self.assets_path, "icono.ico"))
         except:
             pass
 
@@ -116,7 +121,7 @@ class YouTubeAIConverterApp:
             messagebox.showwarning("API Key requerida", "Para usar funciones de IA necesitas ingresar tu clave de OpenAI.")
             return
 
-        # Guardar la clave en el Administrador de Credenciales de Windows de forma segura
+        # Guardar la clave de forma segura en el sistema
         if api_key:
             try:
                 keyring.set_password("YouTubeMP3App", "openai_api_key", api_key)
@@ -154,7 +159,7 @@ class YouTubeAIConverterApp:
         ydl_opts = {
             'format': 'bestaudio/best',
             'outtmpl': os.path.join(ruta, '%(title)s.%(ext)s'),
-            'ffmpeg_location': self.base_path,
+            'ffmpeg_location': self.bin_path,
             'postprocessors': [{'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '192'}],
             'progress_hooks': [self.hook_progreso],
             'quiet': True,
@@ -165,23 +170,80 @@ class YouTubeAIConverterApp:
             # 1. Descargar video
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info_dict = ydl.extract_info(url, download=True)
-                titulo_original = info_dict.get('title', 'Audio Desconocido')
-                archivo_mp3 = os.path.join(ruta, f"{titulo_original}.mp3")
+                titulo_original = info_dict.get("title", "Audio Desconocido")
+                archivo_descargado = ydl.prepare_filename(info_dict)
+                archivo_mp3 = os.path.splitext(archivo_descargado)[0] + ".mp3"
 
             # 2. IA Metadatos
             if self.usar_ia_metadatos.get():
                 self.root.after(0, self.actualizar_barra, 100, "IA: Limpiando metadatos...")
-                self.procesar_metadatos_ia(archivo_mp3, titulo_original, api_key, ruta)
+                archivo_mp3 = self.procesar_metadatos_ia(
+                    archivo_mp3,
+                    titulo_original,
+                    api_key,
+                    ruta
+                )
 
-            # 3. IA Resumen
+            # 3. IA Resumen (con soporte para archivos grandes)
             if self.usar_ia_resumen.get():
-                self.root.after(0, self.actualizar_barra, 100, "IA: Transcribiendo y resumiendo (puede tardar)...")
+                self.root.after(0, self.actualizar_barra, 100, "IA: Procesando transcripción...")
                 self.procesar_resumen_ia(archivo_mp3, api_key, ruta)
 
             self.root.after(0, self.finalizacion_exitosa)
 
         except Exception as e:
             self.root.after(0, self.finalizacion_error, str(e))
+
+    # --- FUNCIONES AUXILIARES ---
+    def dividir_audio(self, archivo_mp3):
+        """Divide el MP3 en partes de 10 minutos (600 s) para no exceder los 25 MB de Whisper."""
+        ffmpeg_exe = os.path.join(self.bin_path, "ffmpeg.exe")
+        if not os.path.exists(ffmpeg_exe):
+            ffmpeg_exe = "ffmpeg"
+
+        directorio_temp = os.path.dirname(archivo_mp3)
+        patron_salida = os.path.join(directorio_temp, "temp_part_%03d.mp3")
+
+        self.root.after(0, self.actualizar_barra, 100, "IA: Segmentando audio largo con FFmpeg...")
+
+        comando = [
+            ffmpeg_exe,
+            "-y",
+            "-i", archivo_mp3,
+            "-f", "segment",
+            "-segment_time", "600",  # 10 minutos por fragmento
+            "-c", "copy",
+            patron_salida
+        ]
+
+        creationflags = 0
+        if sys.platform == "win32":
+            creationflags = subprocess.CREATE_NO_WINDOW
+
+        resultado = subprocess.run(
+            comando,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            creationflags=creationflags
+        )
+
+        if resultado.returncode != 0:
+            raise Exception(f"Error al segmentar el audio con FFmpeg: {resultado.stderr.decode('utf-8', errors='ignore')}")
+
+        partes = []
+        i = 0
+        while True:
+            nombre_parte = os.path.join(directorio_temp, f"temp_part_{i:03d}.mp3")
+            if os.path.exists(nombre_parte):
+                partes.append(nombre_parte)
+                i += 1
+            else:
+                break
+
+        if not partes:
+            raise Exception("No se generaron fragmentos durante la segmentación del audio.")
+
+        return partes
 
     # --- FUNCIONES DE INTELIGENCIA ARTIFICIAL ---
     def procesar_metadatos_ia(self, archivo_mp3, titulo_bruto, api_key, ruta):
@@ -199,7 +261,6 @@ class YouTubeAIConverterApp:
                 temperature=0.3
             )
             
-            # Limpieza de marcado markdown por si GPT devuelve ```json ... ```
             contenido_ia = response.choices[0].message.content.strip()
             contenido_ia = contenido_ia.replace("```json", "").replace("```", "").strip()
 
@@ -222,31 +283,61 @@ class YouTubeAIConverterApp:
             nombre_limpio = "".join([c for c in f"{artista} - {cancion}" if c not in r'\/:*?"<>|'])
             nuevo_nombre = os.path.join(ruta, f"{nombre_limpio}.mp3")
             
-            if not os.path.exists(nuevo_nombre):
-                os.rename(archivo_mp3, nuevo_nombre)
+            if os.path.exists(archivo_mp3) and archivo_mp3 != nuevo_nombre:
+                if not os.path.exists(nuevo_nombre):
+                    os.rename(archivo_mp3, nuevo_nombre)
+                    return nuevo_nombre
+            return archivo_mp3
 
         except Exception as e:
             self.root.after(0, messagebox.showwarning, "Error en Metadatos IA", f"No se pudo limpiar el título ni inyectar metadatos.\n\nDetalle técnico: {e}")
+            return archivo_mp3
 
     def procesar_resumen_ia(self, archivo_mp3, api_key, ruta):
         try:
-            # Validar tamaño del archivo (Whisper solo acepta hasta 25MB)
-            peso_mb = os.path.getsize(archivo_mp3) / (1024 * 1024)
-            if peso_mb > 25:
-                raise Exception(f"El archivo pesa {peso_mb:.1f} MB. La API de Whisper solo acepta archivos de hasta 25 MB.")
-
             client = OpenAI(api_key=api_key)
-            
-            # 1. Transcribir con Whisper
-            with open(archivo_mp3, "rb") as audio_file:
-                transcripcion = client.audio.transcriptions.create(
-                    model="whisper-1", 
-                    file=audio_file
-                )
-            texto_completo = transcripcion.text
+            peso_mb = os.path.getsize(archivo_mp3) / (1024 * 1024)
+            texto_completo = ""
+
+            # Evaluación de tamaño para Whisper (Límite nativo: 25 MB)
+            if peso_mb <= 24.0:
+                self.root.after(0, self.actualizar_barra, 100, "IA: Transcribiendo audio completo...")
+                with open(archivo_mp3, "rb") as audio_file:
+                    transcripcion = client.audio.transcriptions.create(
+                        model="whisper-1", 
+                        file=audio_file
+                    )
+                texto_completo = transcripcion.text
+            else:
+                # Si supera los 24 MB, se ejecuta el proceso de segmentación dinámica
+                partes = self.dividir_audio(archivo_mp3)
+                total_partes = len(partes)
+                transcripciones = []
+
+                try:
+                    for idx, parte_path in enumerate(partes, start=1):
+                        self.root.after(0, self.actualizar_barra, 100, f"IA: Transcribiendo parte {idx}/{total_partes}...")
+                        with open(parte_path, "rb") as audio_file:
+                            transcripcion = client.audio.transcriptions.create(
+                                model="whisper-1", 
+                                file=audio_file
+                            )
+                            transcripciones.append(transcripcion.text)
+                    
+                    texto_completo = "\n\n".join(transcripciones)
+
+                finally:
+                    # Limpieza garantizada de archivos temporales de partes
+                    for parte_path in partes:
+                        if os.path.exists(parte_path):
+                            try:
+                                os.remove(parte_path)
+                            except Exception:
+                                pass
 
             # 2. Resumir con GPT
-            prompt_resumen = f"Actúa como un asistente experto. Lee la siguiente transcripción y genera un resumen estructurado con los puntos clave en viñetas:\n\n{texto_completo[:10000]}"
+            self.root.after(0, self.actualizar_barra, 100, "IA: Generando resumen inteligente...")
+            prompt_resumen = f"Actúa como un asistente experto. Lee la siguiente transcripción y genera un resumen estructurado con los puntos clave en viñetas:\n\n{texto_completo[:50000]}"
             
             response = client.chat.completions.create(
                 model="gpt-3.5-turbo",

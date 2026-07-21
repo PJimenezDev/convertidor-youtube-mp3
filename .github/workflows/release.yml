@@ -34,10 +34,15 @@ jobs:
         Copy-Item "ffmpeg_extracted\*\bin\ffprobe.exe" -Destination "."
       shell: powershell
 
-    # Fíjate cómo ahora las rutas apuntan a src/ y assets/
     - name: Compilar con PyInstaller
       run: |
-        pyinstaller --noconsole --onefile --icon="assets/icono.ico" --add-data "assets/icono.ico;." --add-binary "ffmpeg.exe;." --add-binary "ffprobe.exe;." src/convertidor.py
+        pyinstaller --noconsole --onefile `
+          --icon="assets/icono.ico" `
+          --add-data "assets/icono.ico;assets" `
+          --add-binary "ffmpeg.exe;bin" `
+          --add-binary "ffprobe.exe;bin" `
+          --collect-all customtkinter `
+          src/convertidor.py
 
     - name: Publicar Release en GitHub
       uses: softprops/action-gh-release@v2
