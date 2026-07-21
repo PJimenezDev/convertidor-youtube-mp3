@@ -1,0 +1,21 @@
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Archivos compilados de Python
+__pycache__/
+*.pyc
+
+# Archivos generados por PyInstaller
+build/
+dist/
+*.spec
+
+# Binarios externos (El usuario debe descargarlos)
+ffmpeg.exe
+ffprobe.exe
+
+# Variables de entorno y configuraciones locales
+.env
+.vscode/
