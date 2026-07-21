@@ -17,7 +17,7 @@ Una aplicación de escritorio moderna, portable e inteligente desarrollada en **
 ## 📁 Estructura del Proyecto
 
 ```text
-TU_REPOSITORIO/
+convertidor-youtube-mp3/
 │
 ├── .github/
 │   └── workflows/
